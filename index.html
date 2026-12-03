@@ -297,8 +297,15 @@
   </main>
 
   <script>
-    // Es werden ausschliesslich öffentliche GitHub Pages von diesem Benutzer gesucht.
-    const GITHUB_USERNAME = "Molonifoni";
+    // ============================================================
+    // FEST HINTERLEGTE GITHUB-PAGES-PROJEKTE
+    // Hier kannst du Projekte hinzufügen, entfernen oder ändern.
+    // ============================================================
+    const PROJECTS = [
+      { name: "Puzzle", url: "https://molonifoni.github.io/Puzzle", description: "Das Puzzle-Spiel von Molonifoni.", repoUrl: "https://github.com/Molonifoni/Puzzle" },
+      { name: "Slot", url: "https://molonifoni.github.io/Slot", description: "Das Slot-Spiel von Molonifoni.", repoUrl: "https://github.com/Molonifoni/Slot" },
+      { name: "Plinko", url: "https://molonifoni.github.io/Plinko", description: "Das Plinko-Spiel von Molonifoni.", repoUrl: "https://github.com/Molonifoni/Plinko" }
+    ];
     const button = document.querySelector("#load-button");
     const statusEl = document.querySelector("#status");
     const countEl = document.querySelector("#count");
@@ -318,7 +325,7 @@
 
     function renderCards(items) {
       if (!items.length) {
-        empty("Keine Pages gefunden. Prüfe den Benutzernamen oder ob öffentliche Repositories Pages aktiviert haben.");
+        empty("Für Molonifoni wurden keine aktivierten GitHub-Pages-Projekte gefunden.");
         return;
       }
 
@@ -366,124 +373,27 @@
       }).join("");
     }
 
-    async function fetchJson(url) {
-      const response = await fetch(url, {
-        headers: { "Accept": "application/vnd.github+json" }
-      });
+    function renderProjects() {
+      const projects = PROJECTS.map(project => ({
+        name: project.name,
+        description: project.description,
+        html_url: project.url,
+        repoUrl: project.repoUrl
+      }));
 
-      if (!response.ok) {
-        const error = new Error(`GitHub API: ${response.status}`);
-        error.status = response.status;
-        throw error;
-      }
-
-      return response.json();
+      renderCards(projects);
+      countEl.textContent = `${projects.length} Projekte hinterlegt`;
+      statusEl.textContent = "Deine fest hinterlegten GitHub-Pages-Projekte.";
     }
 
-    async function loadPages(username) {
-      const repos = [];
-
-      // Repositories seitenweise laden; maximal 1000 öffentliche Repositories.
-      for (let page = 1; page <= 10; page++) {
-        const batch = await fetchJson(
-          `https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100&page=${page}&sort=updated`
-        );
-        repos.push(...batch);
-        if (batch.length < 100) break;
-      }
-
-      if (!repos.length) {
-        renderCards([]);
-        statusEl.textContent = "Keine öffentlichen Repositories gefunden.";
-        countEl.textContent = "";
-        return;
-      }
-
-      const candidates = repos.filter(repo => !repo.fork);
-      const found = [];
-      let checked = 0;
-      let rateLimited = false;
-
-      // Begrenzte Parallelität reduziert die Anzahl gleichzeitiger API-Anfragen.
-      for (let i = 0; i < candidates.length; i += 5) {
-        const batch = candidates.slice(i, i + 5);
-
-        const results = await Promise.all(batch.map(async repo => {
-          try {
-            const pages = await fetchJson(
-              `https://api.github.com/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo.name)}/pages`
-            );
-
-            if (pages && pages.html_url) {
-              return {
-                name: repo.name,
-                description: repo.description,
-                html_url: pages.html_url,
-                repoUrl: repo.html_url
-              };
-            }
-            return null;
-          } catch (error) {
-            if (error.status === 403 || error.status === 429) {
-              rateLimited = true;
-            }
-            return null;
-          } finally {
-            checked++;
-            statusEl.textContent =
-              `Prüfe Pages … ${checked} von ${candidates.length} Repositories`;
-          }
-        }));
-
-        found.push(...results.filter(Boolean));
-        if (rateLimited) break;
-      }
-
-      found.sort((a, b) => a.name.localeCompare(b.name));
-      renderCards(found);
-      countEl.textContent = `${found.length} Pages gefunden`;
-
-      if (rateLimited) {
-        statusEl.textContent =
-          "Das anonyme GitHub-API-Limit wurde erreicht. Es werden die bis dahin gefundenen Pages angezeigt. Bitte später erneut versuchen.";
-      } else {
-        statusEl.textContent =
-          `Fertig: ${candidates.length} öffentliche Repositories geprüft.`;
-      }
-    }
-
-    async function searchGithubPages() {
-      const username = GITHUB_USERNAME;
-
+    function searchGithubPages() {
       button.disabled = true;
-      button.textContent = "Suche läuft …";
-      statusEl.textContent = "Lade öffentliche Repositories und prüfe Pages …";
-      countEl.textContent = "";
-      empty("Suche läuft …");
-
-      try {
-        await loadPages(username);
-      } catch (error) {
-        if (error.status === 404) {
-          statusEl.textContent =
-            "Benutzername nicht gefunden oder keine öffentlichen Repositories verfügbar.";
-        } else if (error.status === 403 || error.status === 429) {
-          statusEl.textContent =
-            "GitHub API-Limit erreicht. Bitte später erneut versuchen.";
-        } else {
-          statusEl.textContent =
-            "Die GitHub API konnte nicht erreicht werden. Prüfe deine Internetverbindung und versuche es erneut.";
-        }
-
-        empty("Es konnten keine Projekte geladen werden.");
-        countEl.textContent = "";
-      } finally {
-        button.disabled = false;
-        button.textContent = "Erneut suchen ↗";
-      }
+      button.textContent = "Projekte geladen ✓";
+      renderProjects();
+      button.disabled = false;
     }
 
-    // Beim Öffnen der Seite automatisch Molonifoni durchsuchen.
+    // Beim Öffnen der Seite die fest hinterlegten Projekte anzeigen.
     button.addEventListener("click", searchGithubPages);
     searchGithubPages();
   </script>
